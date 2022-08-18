@@ -1,0 +1,13 @@
+I'm using an ANYCUBIC S3 Mega Pro, which I've had to insert a relay (Normally Open = printer off) on the cord's (hot) wire to power on/off remotely using a Raspberry Pi GPIO and relay module. The printer connects to the Raspberry Pi via a USB peripheral cable.
+
+I'm also running OctoPrint in docker to try keep everyting self-contained with a simple install package in case I need to reflash the Pi or I decide to change which Pi model I'm using.
+
+## Challenges
+
+1. When the printer is off, the Pi can't see anything on it's USB port. If some other USB device is plugged in, the printer when it powers on will not show up as /dev/ttyUSB0 in all cases. Based on this helpful [guide](https://gist.github.com/Paraphraser/650eeab26794dc7363b7123b33f671c4) the host system can detect the printer coming online and apply a `udev` rule based on a vendor and product ID to tag it as `/dev/ttyANYCUBIC`, and then trigger a bash script to run in the *octoprint* container. This also works in the reverse when the printer is powered off. In both cases the script causes OctoPrint to restart.
+
+2. When OctoPrint restarts with the PSUControl plugin running and configured for GPIO, by default it asserts the switch to the *OFF* position, which means that the printer we just turned on and auto-detected using udev, gets immediately turned off. This is the first change to the base OctoPrint-PSUControl logic is to configure the `sense` (GPIO) before the `switch` (GPIO) so we can detect and retain the state of the relay following an OctoPrint restart. This change is made in the **`configure_gpio`** method.
+
+3. If we turn off the PSU using OctoPrint with the relay prior to disconnecting serial, this causes OctoPrint to crash and restart which can land the printer in a bad state (still powered on but can't see the serial connection because it didn't actually get "removed" and detected by the udev rules). This was the second change was to ensure that when using GPIO to disconnect from the serial first. This change is made in the **`turn_psu_off`** method.
+
+4. Although I wanted to use a single GPIO pin to both control and sense the state of the PSU, some combination of the Pi GPIO config and/or `python-periphery` basically doesn't provide a way to detect the state prior to configuring the GPIO as an output - basically configuring the output asserts it to low by default. So the solution to this is to physically bridge the output `switch` pin to an input `sense` pin, pulled down. In this way the sense tracks the switch and can be used to preserve the PSU state through an OctoPrint restart.
