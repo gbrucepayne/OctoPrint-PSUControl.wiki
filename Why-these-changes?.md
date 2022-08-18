@@ -2,7 +2,7 @@ I'm using an ANYCUBIC S3 Mega Pro, which I've had to insert a relay (Normally Op
 
 I'm also running OctoPrint in docker to try keep everyting self-contained with a simple install package in case I need to reflash the Pi or I decide to change which Pi model I'm using.
 
-## Challenges
+## Challenges & Solutions
 
 1. When the printer is off, the Pi can't see anything on its USB port. If some other USB device is plugged in, the printer when it powers on will not always show up as `/dev/ttyUSB0`. Based on this helpful [guide](https://gist.github.com/Paraphraser/650eeab26794dc7363b7123b33f671c4) the host system can detect the printer coming online and apply a `udev` rule based on a vendor and product ID to tag it as e.g. `/dev/ttyANYCUBIC`, and then trigger a bash script to run in the *octoprint* container that links the newly discovered serial and restarts Octoprint to make it available. This also works in the reverse when the printer is powered off. In both cases the script causes OctoPrint to restart.
 
